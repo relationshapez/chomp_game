@@ -1,0 +1,743 @@
+<!--
+  Copyright (c) 2026 Alan Miller
+  Released under the MIT License
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relationshapez: Chomp Game</title>
+  <style>
+    :root {
+      --gw-blue: #033C5A;
+      --gw-buff: #D6BF91;
+      --gw-buff-dark: #AA9868;
+      --chocolate: #6f4122;
+      --chocolate-dark: #4f2b16;
+      --safe-green: #2f8f46;
+      --safe-green-dark: #17612c;
+      --paper: #fbfaf7;
+      --ink: #102430;
+      --line: #d7d0c3;
+      --cols: 5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--gw-blue);
+      border-radius: 0.45rem;
+      padding: 0.42rem 0.7rem;
+      color: var(--gw-blue);
+      background: white;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:active:not(:disabled),
+    button.active {
+      color: white;
+      background: var(--gw-blue);
+    }
+
+    button:disabled,
+    input:disabled,
+    label.disabled {
+      cursor: default;
+      opacity: 0.48;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    .toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.2rem;
+      padding: 0.2rem;
+      margin-bottom: 0.65rem;
+      border: 1px solid var(--gw-blue);
+      border-radius: 0.65rem;
+      background: white;
+    }
+
+    .toggle button {
+      border: 0;
+      border-radius: 0.45rem;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .game-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 2.4rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .game-buttons {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    #turn-display {
+      min-width: 5.2rem;
+      color: var(--gw-blue);
+      font-weight: 700;
+      text-align: right;
+    }
+
+    #message {
+      min-height: 1.35rem;
+      margin-bottom: 0.45rem;
+      color: #9c1c1c;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .board-wrap {
+      width: 100%;
+      overflow: hidden;
+      padding: 0.15rem 0 0.3rem;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    #board {
+      --cell-size: 40px;
+      display: grid;
+      grid-template-columns: repeat(var(--cols), var(--cell-size));
+      gap: clamp(1px, 0.35vmin, 4px);
+      padding: clamp(0.25rem, 1vmin, 0.6rem);
+      border: 2px solid var(--gw-buff-dark);
+      border-radius: 0.55rem;
+      background: var(--gw-buff);
+      touch-action: manipulation;
+    }
+
+    #board.inactive {
+      opacity: 0.55;
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      padding: 0;
+      border: 1px solid rgba(170, 152, 104, 0.82);
+      border-radius: 0.24rem;
+      color: var(--gw-buff-dark);
+      background: white;
+      font-weight: 700;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .coord-label {
+      font-size: clamp(0.38rem, calc(var(--cell-size) * 0.28), 1.1rem);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .poison-icon {
+      display: block;
+      font-size: clamp(0.75rem, calc(var(--cell-size) * 0.58), 3.4rem);
+      line-height: 0.95;
+      pointer-events: none;
+    }
+
+    .poison .coord-label {
+      margin-top: 0.1rem;
+      color: #fff3df;
+      font-size: clamp(0.35rem, calc(var(--cell-size) * 0.23), 1rem);
+    }
+
+    .cell.chocolate {
+      color: var(--gw-buff);
+      background: var(--chocolate);
+      border-color: var(--chocolate-dark);
+    }
+
+    .cell.safe {
+      color: #fff6df;
+      background: var(--safe-green);
+      border-color: var(--safe-green-dark);
+      box-shadow: inset 0 0 0 clamp(1px, calc(var(--cell-size) * 0.08), 5px) #fff6df;
+    }
+
+    .cell.poison {
+      color: white;
+      background: #b3262e;
+      border-color: #7f171c;
+      box-shadow: none;
+    }
+
+    .settings-card {
+      display: grid;
+      gap: 0.75rem;
+      padding: 0.8rem;
+      border: 2px solid var(--gw-blue);
+      border-radius: 0.65rem;
+      background: white;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .setting-row label {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    input[type="number"] {
+      width: 4.5rem;
+      padding: 0.35rem;
+      border: 1px solid var(--line);
+      border-radius: 0.35rem;
+      color: var(--ink);
+      background: white;
+      text-align: center;
+    }
+
+    input[type="checkbox"] {
+      width: 1.1rem;
+      height: 1.1rem;
+      accent-color: var(--gw-blue);
+    }
+
+    #start-stop-btn {
+      width: 100%;
+      color: white;
+      background: var(--gw-blue);
+    }
+
+    #start-stop-btn:active {
+      background: var(--gw-buff-dark);
+    }
+
+    @media (max-width: 420px) {
+      body {
+        padding: 0.55rem;
+      }
+
+      .game-bar {
+        margin-bottom: 0.25rem;
+      }
+
+      button {
+        padding: 0.38rem 0.58rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="toggle" aria-label="View selector">
+      <button id="game-tab-btn" class="active" type="button">Game</button>
+      <button id="settings-tab-btn" type="button">Settings</button>
+    </div>
+
+    <section id="game-panel" class="panel active" aria-label="Game">
+      <div class="game-bar">
+        <div class="game-buttons">
+          <button id="undo-btn" type="button">Undo</button>
+          <button id="reset-btn" type="button">Reset</button>
+        </div>
+        <div id="turn-display" aria-live="polite"></div>
+      </div>
+      <div id="message" aria-live="polite"></div>
+      <div class="board-wrap">
+        <div id="board" role="grid" aria-label="Chomp board"></div>
+      </div>
+    </section>
+
+    <section id="settings-panel" class="panel" aria-label="Settings">
+      <div class="settings-card">
+        <div class="setting-row">
+          <label for="cols-input">Columns</label>
+          <input id="cols-input" type="number" min="1" max="12" step="1" value="5" />
+        </div>
+        <div class="setting-row">
+          <label for="rows-input">Rows</label>
+          <input id="rows-input" type="number" min="1" max="12" step="1" value="4" />
+        </div>
+        <label class="setting-row" for="random-size-checkbox">
+          <span>Random size</span>
+          <input id="random-size-checkbox" type="checkbox" />
+        </label>
+        <label class="setting-row" for="coords-checkbox">
+          <span>Show coordinates</span>
+          <input id="coords-checkbox" type="checkbox" />
+        </label>
+        <label class="setting-row" for="safe-checkbox">
+          <span>Show safe moves</span>
+          <input id="safe-checkbox" type="checkbox" />
+        </label>
+        <button id="start-stop-btn" type="button">Stop</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAX_SIZE = 12;
+    const RANDOM_MIN = 2;
+    const RANDOM_MAX = 8;
+
+    const boardEl = document.getElementById("board");
+    const messageEl = document.getElementById("message");
+    const turnDisplayEl = document.getElementById("turn-display");
+    const gamePanelEl = document.getElementById("game-panel");
+    const settingsPanelEl = document.getElementById("settings-panel");
+    const gameTabBtn = document.getElementById("game-tab-btn");
+    const settingsTabBtn = document.getElementById("settings-tab-btn");
+    const undoBtn = document.getElementById("undo-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const colsInput = document.getElementById("cols-input");
+    const rowsInput = document.getElementById("rows-input");
+    const randomSizeCheckbox = document.getElementById("random-size-checkbox");
+    const coordsCheckbox = document.getElementById("coords-checkbox");
+    const safeCheckbox = document.getElementById("safe-checkbox");
+    const startStopBtn = document.getElementById("start-stop-btn");
+
+    let cols = 5;
+    let rows = 4;
+    let position = [];
+    let state = [];
+    let history = [];
+    let player = 1;
+    let gameRunning = true;
+    let gameOver = false;
+    let showCoords = false;
+    let showSafeMoves = false;
+
+    const losingCache = new Map();
+
+    function clampWholeNumber(value, min, max, fallback) {
+      const parsed = parseInt(value, 10);
+      if (!Number.isFinite(parsed)) return fallback;
+      return Math.max(min, Math.min(max, parsed));
+    }
+
+    function randomWholeNumber(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function chooseRandomSize() {
+      colsInput.value = randomWholeNumber(RANDOM_MIN, RANDOM_MAX);
+      rowsInput.value = randomWholeNumber(RANDOM_MIN, RANDOM_MAX);
+    }
+
+    function trimZeros(L) {
+      let end = L.length;
+      while (end > 0 && L[end - 1] === 0) end--;
+      return L.slice(0, end);
+    }
+
+    function bite(L, row, col) {
+      const prefix = L.slice(0, row - 1);
+      const suffix = [];
+      for (let index = row - 1; index < L.length; index++) {
+        suffix.push(Math.min(col - 1, L[index]));
+      }
+      return trimZeros(prefix.concat(suffix));
+    }
+
+    function legalMoves(L) {
+      const moves = [];
+      if (L.length === 0) return moves;
+      for (let col = 2; col <= L[0]; col++) {
+        moves.push([1, col]);
+      }
+      for (let row = 2; row <= L.length; row++) {
+        for (let col = 1; col <= L[row - 1]; col++) {
+          moves.push([row, col]);
+        }
+      }
+      return moves;
+    }
+
+    function positionKey(L) {
+      return L.join(",");
+    }
+
+    function isLosingPosition(L) {
+      const key = positionKey(L);
+      if (losingCache.has(key)) return losingCache.get(key);
+
+      if (L.length === 1 && L[0] === 1) {
+        losingCache.set(key, true);
+        return true;
+      }
+
+      const moves = legalMoves(L);
+      for (const [row, col] of moves) {
+        if (isLosingPosition(bite(L, row, col))) {
+          losingCache.set(key, false);
+          return false;
+        }
+      }
+
+      losingCache.set(key, true);
+      return true;
+    }
+
+    function safeMovesFor(L) {
+      if (L.length === 1 && L[0] === 1) return [];
+      const safeMoves = [];
+      for (const [row, col] of legalMoves(L)) {
+        if (isLosingPosition(bite(L, row, col))) {
+          safeMoves.push([row, col]);
+        }
+      }
+      return safeMoves;
+    }
+
+    function gridFromPosition(L) {
+      const grid = [];
+      for (let row = 0; row < rows; row++) {
+        grid[row] = new Array(cols).fill(false);
+      }
+      for (let row = 0; row < Math.min(rows, L.length); row++) {
+        for (let col = 0; col < Math.min(cols, L[row]); col++) {
+          grid[row][col] = true;
+        }
+      }
+      return grid;
+    }
+
+    function setActivePanel(panelName) {
+      const showGame = panelName === "game";
+      gamePanelEl.classList.toggle("active", showGame);
+      settingsPanelEl.classList.toggle("active", !showGame);
+      gameTabBtn.classList.toggle("active", showGame);
+      settingsTabBtn.classList.toggle("active", !showGame);
+      if (showGame) scheduleBoardFit();
+    }
+
+    function setSettingsEnabled(enabled) {
+      const disabled = !enabled;
+      randomSizeCheckbox.disabled = disabled;
+      coordsCheckbox.disabled = disabled;
+      safeCheckbox.disabled = disabled;
+      colsInput.disabled = disabled || randomSizeCheckbox.checked;
+      rowsInput.disabled = disabled || randomSizeCheckbox.checked;
+    }
+
+    function updateButtons() {
+      const canUseGameControls = gameRunning;
+      undoBtn.disabled = !canUseGameControls || history.length === 0;
+      resetBtn.disabled = !canUseGameControls;
+      startStopBtn.textContent = gameRunning ? "Stop" : "Start";
+      setSettingsEnabled(!gameRunning);
+    }
+
+    function updateTurnAndMessage() {
+      if (!gameRunning || gameOver) {
+        turnDisplayEl.textContent = "";
+      } else {
+        turnDisplayEl.textContent = `Player ${player}`;
+      }
+      messageEl.textContent = gameOver ? "You lose." : "";
+    }
+
+    function setCellDisplay(cell, displayCol, displayRow, isPoison) {
+      cell.replaceChildren();
+      if (isPoison) {
+        const icon = document.createElement("span");
+        icon.className = "poison-icon";
+        icon.textContent = "☠";
+        cell.appendChild(icon);
+      }
+      if (showCoords) {
+        const coords = document.createElement("span");
+        coords.className = "coord-label";
+        coords.textContent = `(${displayCol},${displayRow})`;
+        cell.appendChild(coords);
+      }
+    }
+
+    function rebuildBoard() {
+      boardEl.innerHTML = "";
+      boardEl.style.setProperty("--cols", cols);
+      boardEl.classList.toggle("inactive", !gameRunning || gameOver);
+
+      for (let visualRow = 0; visualRow < rows; visualRow++) {
+        for (let col = 0; col < cols; col++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell";
+          cell.dataset.visualRow = String(visualRow);
+          cell.dataset.col = String(col);
+          cell.setAttribute("role", "gridcell");
+          cell.addEventListener("click", handleCellClick);
+          boardEl.appendChild(cell);
+        }
+      }
+      redrawBoard();
+    }
+
+    function fitBoardToScreen() {
+      const wrap = boardEl.parentElement;
+      if (!wrap || cols < 1 || rows < 1) return;
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const availableWidth = wrap.clientWidth;
+      const availableHeight = Math.max(120, window.innerHeight - wrapRect.top - 10);
+      const style = window.getComputedStyle(boardEl);
+      const gap = parseFloat(style.columnGap) || 0;
+      const horizontalExtras =
+        (parseFloat(style.paddingLeft) || 0) +
+        (parseFloat(style.paddingRight) || 0) +
+        (parseFloat(style.borderLeftWidth) || 0) +
+        (parseFloat(style.borderRightWidth) || 0) +
+        gap * Math.max(0, cols - 1);
+      const verticalExtras =
+        (parseFloat(style.paddingTop) || 0) +
+        (parseFloat(style.paddingBottom) || 0) +
+        (parseFloat(style.borderTopWidth) || 0) +
+        (parseFloat(style.borderBottomWidth) || 0) +
+        gap * Math.max(0, rows - 1);
+
+      const maxByWidth = (availableWidth - horizontalExtras) / cols;
+      const maxByHeight = (availableHeight - verticalExtras) / rows;
+      const cellSize = Math.max(10, Math.floor(Math.min(maxByWidth, maxByHeight)));
+      boardEl.style.setProperty("--cell-size", `${cellSize}px`);
+    }
+
+    function scheduleBoardFit() {
+      window.requestAnimationFrame(fitBoardToScreen);
+    }
+
+    function redrawBoard() {
+      const safeMask = [];
+      for (let row = 0; row < rows; row++) {
+        safeMask[row] = new Array(cols).fill(false);
+      }
+
+      if (showSafeMoves && gameRunning && !gameOver) {
+        for (const [row, col] of safeMovesFor(position)) {
+          const rowIndex = row - 1;
+          const colIndex = col - 1;
+          if (rowIndex >= 0 && rowIndex < rows && colIndex >= 0 && colIndex < cols) {
+            safeMask[rowIndex][colIndex] = true;
+          }
+        }
+      }
+
+      const cells = boardEl.children;
+      for (let logicalRow = 0; logicalRow < rows; logicalRow++) {
+        for (let col = 0; col < cols; col++) {
+          const visualRow = rows - 1 - logicalRow;
+          const index = visualRow * cols + col;
+          const cell = cells[index];
+          const hasChocolate = state[logicalRow][col];
+          if (!cell) continue;
+
+          const displayCol = col + 1;
+          const displayRow = logicalRow + 1;
+
+          cell.className = "cell";
+          cell.disabled = !gameRunning || gameOver || !hasChocolate;
+          setCellDisplay(cell, displayCol, displayRow, false);
+          cell.setAttribute("aria-label", `square ${displayCol}, ${displayRow}`);
+
+          if (hasChocolate) cell.classList.add("chocolate");
+          if (hasChocolate && safeMask[logicalRow][col]) cell.classList.add("safe");
+        }
+      }
+
+      if (rows > 0 && cols > 0 && state[0][0]) {
+        const poisonIndex = (rows - 1) * cols;
+        const poisonCell = cells[poisonIndex];
+        if (poisonCell) {
+          poisonCell.classList.remove("safe");
+          poisonCell.classList.add("poison");
+          poisonCell.disabled = !gameRunning || gameOver;
+          setCellDisplay(poisonCell, 1, 1, true);
+          poisonCell.setAttribute("aria-label", "poison square 1, 1");
+        }
+      }
+
+      boardEl.classList.toggle("inactive", !gameRunning || gameOver);
+      updateTurnAndMessage();
+      updateButtons();
+      scheduleBoardFit();
+    }
+
+    function readSettings() {
+      cols = clampWholeNumber(colsInput.value, 1, MAX_SIZE, 5);
+      rows = clampWholeNumber(rowsInput.value, 1, MAX_SIZE, 4);
+      colsInput.value = cols;
+      rowsInput.value = rows;
+      showCoords = coordsCheckbox.checked;
+      showSafeMoves = safeCheckbox.checked;
+    }
+
+    function startGame() {
+      if (randomSizeCheckbox.checked) chooseRandomSize();
+      readSettings();
+      losingCache.clear();
+      history = [];
+      player = 1;
+      gameRunning = true;
+      gameOver = false;
+      position = new Array(rows).fill(cols);
+      state = gridFromPosition(position);
+      rebuildBoard();
+    }
+
+    function stopGame() {
+      gameRunning = false;
+      gameOver = false;
+      redrawBoard();
+    }
+
+    function resetGame() {
+      if (!gameRunning) return;
+      losingCache.clear();
+      history = [];
+      player = 1;
+      gameOver = false;
+      position = new Array(rows).fill(cols);
+      state = gridFromPosition(position);
+      redrawBoard();
+    }
+
+    function undoMove() {
+      if (!gameRunning || history.length === 0) return;
+      const previous = history.pop();
+      position = previous.position.slice();
+      player = previous.player;
+      gameOver = previous.gameOver;
+      state = gridFromPosition(position);
+      redrawBoard();
+    }
+
+    function handleCellClick(event) {
+      if (!gameRunning || gameOver) return;
+
+      const cell = event.currentTarget;
+      const visualRow = parseInt(cell.dataset.visualRow, 10);
+      const col = parseInt(cell.dataset.col, 10);
+      const logicalRow = rows - 1 - visualRow;
+
+      if (!state[logicalRow][col]) return;
+
+      history.push({
+        position: position.slice(),
+        player,
+        gameOver
+      });
+
+      if (logicalRow === 0 && col === 0) {
+        gameOver = true;
+        redrawBoard();
+        return;
+      }
+
+      position = bite(position, logicalRow + 1, col + 1);
+      state = gridFromPosition(position);
+      player = player === 1 ? 2 : 1;
+      redrawBoard();
+    }
+
+    gameTabBtn.addEventListener("click", () => {
+      setActivePanel("game");
+      scheduleBoardFit();
+    });
+    settingsTabBtn.addEventListener("click", () => setActivePanel("settings"));
+    undoBtn.addEventListener("click", undoMove);
+    resetBtn.addEventListener("click", resetGame);
+    startStopBtn.addEventListener("click", () => {
+      if (gameRunning) {
+        stopGame();
+      } else {
+        startGame();
+        setActivePanel("game");
+        scheduleBoardFit();
+      }
+    });
+
+    randomSizeCheckbox.addEventListener("change", () => {
+      if (randomSizeCheckbox.checked) chooseRandomSize();
+      setSettingsEnabled(!gameRunning);
+      readSettings();
+      if (!gameRunning) {
+        position = new Array(rows).fill(cols);
+        state = gridFromPosition(position);
+        rebuildBoard();
+      }
+    });
+
+    colsInput.addEventListener("change", () => {
+      readSettings();
+      if (!gameRunning) {
+        position = new Array(rows).fill(cols);
+        state = gridFromPosition(position);
+        rebuildBoard();
+      }
+    });
+
+    rowsInput.addEventListener("change", () => {
+      readSettings();
+      if (!gameRunning) {
+        position = new Array(rows).fill(cols);
+        state = gridFromPosition(position);
+        rebuildBoard();
+      }
+    });
+
+    coordsCheckbox.addEventListener("change", () => {
+      readSettings();
+      redrawBoard();
+    });
+
+    safeCheckbox.addEventListener("change", () => {
+      readSettings();
+      redrawBoard();
+    });
+
+    window.addEventListener("resize", scheduleBoardFit);
+    window.addEventListener("orientationchange", scheduleBoardFit);
+
+    startGame();
+  </script>
+</body>
+</html>
